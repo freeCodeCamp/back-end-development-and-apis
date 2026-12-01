@@ -1,9 +1,9 @@
 {
-  "currentProject": null,
+  "currentProject": "build-a-weather-service-api",
   "locale": "english",
   "lastSeed": {
     "projectDashedName": "build-a-web-server",
     "lessonNumber": 59
   },
-  "lastWatchChange": 21
+  "lastWatchChange": 10
 }
