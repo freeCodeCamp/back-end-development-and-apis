@@ -1,0 +1,17 @@
+{
+  "name": "build-a-prime-number-checker-module",
+  "version": "1.0.0",
+  "description": "This is a prime number checker module",
+  "keywords": [
+    "prime",
+    "prime",
+    "number"
+  ],
+  "license": "MIT",
+  "author": "Gilbert Baraza",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "node index.test.js"
+  }
+}
