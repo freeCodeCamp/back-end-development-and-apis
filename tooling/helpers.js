@@ -130,57 +130,72 @@ export async function awaitExecution(
 
   let stdoutStr = "";
   let stderrStr = "";
-  let receiveDataTimeout;
+  let settled = false;
+  let resolveData;
+  const dataPromise = new Promise((resolve) => {
+    resolveData = resolve;
+  });
+
+  const finish = () => {
+    if (settled) {
+      return;
+    }
+    settled = true;
+    resolveData();
+  };
+
+  const dataTimer = setTimeout(finish, dataTimeout);
 
   childProcess.stdout.on("data", (data) => {
     stdoutStr += data;
     if (expectedData && stdoutStr.includes(expectedData)) {
-      clearTimeout(receiveDataTimeout);
+      finish();
     }
   });
 
   childProcess.stderr.on("data", (data) => {
     stderrStr += data;
     if (expectedError && stderrStr.includes(expectedError)) {
-      clearTimeout(receiveDataTimeout);
+      finish();
     }
     logover.debug(`stderr: ${data}`);
   });
 
+  let childError = null;
   childProcess.on("error", (error) => {
     logover.debug(`exec error: ${error}`);
+    childError = error;
+    finish();
   });
+  childProcess.on("exit", finish);
 
-  const controller = new AbortController();
-  const signal = controller.signal;
+  // A freshly spawned process is not listening immediately. Retry the request
+  // until it succeeds, rather than firing it once and swallowing the
+  // connection error, which made tests that only assert on output pass without
+  // ever exercising the server.
+  const fetchDeadline = Date.now() + fetchTimeout;
+  while (!settled && !childError && Date.now() < fetchDeadline) {
+    const controller = new AbortController();
+    const attemptTimer = setTimeout(
+      () => controller.abort(),
+      Math.max(pollInterval, 250),
+    );
+    try {
+      await fetch(url, { signal: controller.signal });
+    } catch (_e) {
+      // Not listening yet, or the server does not respond to this request.
+      // Keep trying until the deadline.
+    } finally {
+      clearTimeout(attemptTimer);
+    }
+    if (settled) {
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pollInterval));
+  }
 
-  // A timeout to abort the fetch if there is no response
-  const abortFetchTimeout = setTimeout(() => {
-    controller.abort();
-  }, fetchTimeout);
-
-  let receiveDataTimeoutPoller;
-
-  const receiveDataPromise = new Promise((resolve) => {
-    receiveDataTimeout = setTimeout(() => {
-      resolve();
-    }, dataTimeout);
-
-    receiveDataTimeoutPoller = setInterval(() => {
-      if (receiveDataTimeout._destroyed === true) {
-        resolve();
-      }
-    }, pollInterval);
-  });
-
-  try {
-    const _response = await fetch(url, { signal });
-    clearTimeout(abortFetchTimeout);
-  } catch (_e) {}
-
-  await receiveDataPromise;
-
-  clearInterval(receiveDataTimeoutPoller);
+  await dataPromise;
+  clearTimeout(dataTimer);
 
   // Ensure to kill the child process to prevent leaving running servers
   childProcess.kill();
