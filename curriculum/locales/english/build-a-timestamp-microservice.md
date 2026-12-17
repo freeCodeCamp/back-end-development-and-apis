@@ -1,11 +1,5 @@
 # Build a Timestamp Microservice
 
-```json
-{
-  "tags": ["Certification Project"]
-}
-```
-
 For this project, you will build a timestamp microservice with a RESTful API and date parsing logic.
 
 ## 0
