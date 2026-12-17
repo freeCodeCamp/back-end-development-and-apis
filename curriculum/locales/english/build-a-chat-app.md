@@ -1,9 +1,5 @@
 # Build a Chat App
 
-```json
-{ "tags": ["Certification Project"] }
-```
-
 For this project, you will build a real-time multi-client chat server using Node.js WebSockets.
 
 ## 0

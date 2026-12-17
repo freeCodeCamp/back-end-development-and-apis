@@ -1,9 +1,5 @@
 # Build a Prime Number Checker Module
 
-```json
-{ "tags": ["Certification Project"] }
-```
-
 For this project, you will build a prime number checker as an NPM module.
 
 ## 0

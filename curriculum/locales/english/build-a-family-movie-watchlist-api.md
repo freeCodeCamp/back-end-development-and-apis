@@ -1,9 +1,5 @@
 # Build a Family Movie Watchlist API
 
-```json
-{ "tags": ["Certification Project"] }
-```
-
 For this project, you will build a family movie watchlist HTTP API with authentication and authorization.
 
 ## 0

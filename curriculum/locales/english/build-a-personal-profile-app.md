@@ -1,9 +1,5 @@
 # Build a Personal Profile App
 
-```json
-{ "tags": ["Certification Project"] }
-```
-
 For this project, you will create a personal profile application with an Express server and JSON API.
 
 ## 0
