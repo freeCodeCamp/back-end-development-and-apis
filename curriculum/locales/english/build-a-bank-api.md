@@ -1691,7 +1691,7 @@ app.get("/accounts/:id", async (req, res) => {
 
 ### --tests--
 
-The `GET /accounts/:id` route should no longer have a `try/catch` block.
+The `GET /accounts/:id` route should no longer have a `try/catch` block or a `next` parameter.
 
 ```js
 assert.exists(__handler, "`server.js` should have a `GET /accounts/:id` route");
@@ -1699,6 +1699,10 @@ assert.notMatch(
   __handlerCode,
   /try\s*\{/,
   "The `GET /accounts/:id` handler should not use `try/catch` - Express 5 handles async errors automatically",
+);
+assert.isFalse(
+  Boolean(__handler?.params.some((p) => p.name === "next")),
+  "The `GET /accounts/:id` handler should not have a `next` parameter",
 );
 ```
 
