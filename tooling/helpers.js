@@ -266,11 +266,21 @@ export async function getRepl() {
 
 import { parse } from "@babel/parser";
 import gen_default from "@babel/generator";
-import { is } from "@babel/types";
+import { cloneNode, is, traverseFast } from "@babel/types";
 
-const generate = gen_default.default;
+const babelGenerate = gen_default.default;
 
-export { generate };
+/**
+ * `@babel/generator` without the camper's comments and quote style, so tests can
+ * compare or run the result. Strings always print with double quotes.
+ */
+export function generate(ast, options) {
+  const copy = cloneNode(ast);
+  traverseFast(copy, (node) => {
+    if (is("StringLiteral", node)) delete node.extra;
+  });
+  return babelGenerate(copy, { ...options, comments: false });
+}
 
 /**
  * Static analysis helpers on top of `Babeliser`, for tests that need to accept
