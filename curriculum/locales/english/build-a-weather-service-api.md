@@ -661,14 +661,11 @@ In `weather.js`, first define a `SUPPORTED_CITIES` array containing a list of ci
 `weather.js` should define a `SUPPORTED_CITIES` array.
 
 ```js
-assert.match(
-  __file,
-  /SUPPORTED_CITIES/,
-  "weather.js should define a 'SUPPORTED_CITIES' variable.",
-);
-assert.match(
-  __file,
-  /\[[\s\S]*?['"](?:New York|London|Tokyo|Chicago|Los Angeles)['"][\s\S]*?\]/,
+const __i = new __helpers.Inspector(__file);
+const __cities = __i.getDeclarator("SUPPORTED_CITIES")?.init;
+assert.exists(__cities, "weather.js should define a 'SUPPORTED_CITIES' variable.");
+assert.isTrue(
+  Boolean(__cities?.elements?.some((e) => e?.type === "StringLiteral")),
   "SUPPORTED_CITIES should be an array containing at least one city string.",
 );
 ```
@@ -760,11 +757,11 @@ In `index.js`, import the router from `./weather.js` and mount it at `/api/weath
 `index.js` should import `./weather.js` and assign it to a variable.
 
 ```js
-assert.match(
-  __indexFile,
-  /import\s+weatherRouter\s+from\s+['"]\.\/weather\.js['"]/,
-  "index.js should import './weather.js'.",
-);
+const __i = new __helpers.Inspector(__indexFile);
+const __hasDefaultImport = __i
+  .getImports("./weather.js")
+  .some((d) => d.specifiers.some((s) => s.type === "ImportDefaultSpecifier"));
+assert.isTrue(__hasDefaultImport, "index.js should import './weather.js'.");
 ```
 
 `index.js` should mount the weather router at `/api/weather` using `app.use()`.
