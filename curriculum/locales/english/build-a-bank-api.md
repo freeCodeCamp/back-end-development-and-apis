@@ -1694,13 +1694,9 @@ app.get("/accounts/:id", async (req, res) => {
 The `GET /accounts/:id` route should no longer have a `try/catch` block.
 
 ```js
-const __idRouteIdx =
-  __file.indexOf("'/accounts/:id'") !== -1
-    ? __file.indexOf("'/accounts/:id'")
-    : __file.indexOf('"/accounts/:id"');
-const __idRouteSnippet = __file.slice(__idRouteIdx, __idRouteIdx + 400);
+assert.exists(__handler, "`server.js` should have a `GET /accounts/:id` route");
 assert.notMatch(
-  __idRouteSnippet,
+  __handlerCode,
   /try\s*\{/,
   "The `GET /accounts/:id` handler should not use `try/catch` - Express 5 handles async errors automatically",
 );
@@ -1710,13 +1706,13 @@ The `GET /accounts/:id` route should use `throw err` instead of `next(err)` for 
 
 ```js
 assert.notMatch(
-  __file,
-  /\/accounts\/:id[\s\S]*?catch\s*\([\s\S]*?\)\s*\{[\s\S]*?next\s*\(/,
-  "The `GET /accounts/:id` handler should not have a `catch` block calling `next(err)` - use `throw err` directly",
+  __handlerCode,
+  /next\s*\(/,
+  "The `GET /accounts/:id` handler should not call `next(err)` - use `throw err` directly",
 );
 assert.match(
-  __file,
-  /\/accounts\/:id[\s\S]*?throw\s+err/,
+  __handlerCode,
+  /throw\s+err/,
   "The `GET /accounts/:id` handler should use `throw err` to surface the 404 error",
 );
 ```
@@ -1725,6 +1721,14 @@ assert.match(
 
 ```js
 const __file = await __helpers.getFile(project.dashedName, "server.js");
+const __i = new __helpers.Inspector(__file);
+const __route = __i
+  .getCalls("app.get")
+  .find((call) => __i.argText(call.arguments?.at(0)) === "/accounts/:id");
+const __handler = __route ? __i.getCallbacks(__route).at(-1) : null;
+const __handlerCode = __handler
+  ? __helpers.generate(__handler, { comments: false }).code
+  : "";
 ```
 
 ## 31
