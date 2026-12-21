@@ -652,7 +652,7 @@ The `POST /transfer` route should check that `fromId`, `toId`, and `amount` are 
 
 ```js
 assert.match(
-  __file,
+  __handlerCode,
   /if\s*\(\s*!(fromId|toId|amount)\s*\|\|\s*!(?!\1)(fromId|toId|amount)\s*\|\|\s*!(?!\1|\2)(?:fromId|toId|amount)\b/,
   "The `POST /transfer` handler should check `!fromId || !toId || !amount`",
 );
@@ -662,7 +662,7 @@ The `POST /transfer` route should create an error with `status` set to `400` whe
 
 ```js
 assert.match(
-  __file,
+  __handlerCode,
   /err\.status\s*=\s*400/,
   "The `POST /transfer` handler should set `err.status = 400` when required fields are missing",
 );
@@ -672,6 +672,14 @@ assert.match(
 
 ```js
 const __file = await __helpers.getFile(project.dashedName, "server.js");
+const __i = new __helpers.Inspector(__file);
+const __route = __i
+  .getCalls("app.post")
+  .find((call) => __i.argText(call.arguments?.at(0)) === "/transfer");
+const __handler = __route ? __i.getCallbacks(__route).at(-1) : null;
+const __handlerCode = __handler
+  ? __helpers.generate(__handler, { comments: false }).code
+  : "";
 ```
 
 ## 12
@@ -694,7 +702,7 @@ The `POST /transfer` route should check that `amount` is greater than zero.
 
 ```js
 assert.match(
-  __file,
+  __handlerCode,
   /if\s*\(\s*amount\s*<=\s*0\s*\)/,
   "The `POST /transfer` handler should check `amount <= 0`",
 );
@@ -703,10 +711,14 @@ assert.match(
 The `POST /transfer` route should create a `400` error when `amount` is not positive.
 
 ```js
-const __i = new __helpers.Inspector(__file);
 const __amountCheck = __i
   .getType("IfStatement")
-  .find((s) => __helpers.generate(s.test).code === "amount <= 0");
+  .find(
+    (s) =>
+      s.start >= __handler?.start &&
+      s.end <= __handler?.end &&
+      __helpers.generate(s.test).code === "amount <= 0",
+  );
 const __branch = __amountCheck
   ? __helpers.generate(__amountCheck.consequent).code
   : "";
@@ -721,6 +733,14 @@ assert.match(
 
 ```js
 const __file = await __helpers.getFile(project.dashedName, "server.js");
+const __i = new __helpers.Inspector(__file);
+const __route = __i
+  .getCalls("app.post")
+  .find((call) => __i.argText(call.arguments?.at(0)) === "/transfer");
+const __handler = __route ? __i.getCallbacks(__route).at(-1) : null;
+const __handlerCode = __handler
+  ? __helpers.generate(__handler, { comments: false }).code
+  : "";
 ```
 
 ## 13
