@@ -653,7 +653,7 @@ The `POST /transfer` route should check that `fromId`, `toId`, and `amount` are 
 ```js
 assert.match(
   __file,
-  /if\s*\(\s*!fromId\s*\|\|\s*!toId\s*\|\|\s*!amount|if\s*\(\s*!fromId\s*\|\|\s*!amount\s*\|\|\s*!toId|if\s*\(\s*!toId\s*\|\|\s*!fromId\s*\|\|\s*!amount/,
+  /if\s*\(\s*!(fromId|toId|amount)\s*\|\|\s*!(?!\1)(fromId|toId|amount)\s*\|\|\s*!(?!\1|\2)(?:fromId|toId|amount)\b/,
   "The `POST /transfer` handler should check `!fromId || !toId || !amount`",
 );
 ```
@@ -703,10 +703,15 @@ assert.match(
 The `POST /transfer` route should create a `400` error when `amount` is not positive.
 
 ```js
-const __amountCheckIdx = __file.indexOf("amount <= 0");
-const __snippet = __file.slice(__amountCheckIdx, __amountCheckIdx + 200);
+const __i = new __helpers.Inspector(__file);
+const __amountCheck = __i
+  .getType("IfStatement")
+  .find((s) => __helpers.generate(s.test).code === "amount <= 0");
+const __branch = __amountCheck
+  ? __helpers.generate(__amountCheck.consequent).code
+  : "";
 assert.match(
-  __snippet,
+  __branch,
   /err\.status\s*=\s*400/,
   "The `amount <= 0` branch should set `err.status = 400`",
 );
@@ -1329,9 +1334,11 @@ The `GET /broken` route should be commented out in `server.js`.
 
 ```js
 const __file = await __helpers.getFile(project.dashedName, "server.js");
-assert.notMatch(
-  __file,
-  /^(?!\s*\/\/).*app\.get\s*\(\s*['"]\/broken['"]/m,
+const __i = new __helpers.Inspector(__file);
+assert.isFalse(
+  __i
+    .getCalls("app.get")
+    .some((call) => __i.argText(call.arguments?.at(0)) === "/broken"),
   "The `GET /broken` route should be commented out in `server.js`",
 );
 assert.match(
@@ -1629,21 +1636,18 @@ The `next` parameter is no longer needed in this handler because Express 5 handl
 
 ### --tests--
 
-The `GET /accounts` route should no longer have a `try/catch` block.
+The `GET /accounts` route should no longer have a `try/catch` block or a `next` parameter.
 
 ```js
-const __accountsRouteMatch = __file.match(
-  /app\.get\s*\(\s*['"]\/accounts['"]\s*,[\s\S]*?\)\s*;/,
-);
-assert.exists(__accountsRouteMatch, "Expected match lookup to return a value.");
-assert.isNotNull(
-  __accountsRouteMatch,
-  "Could not find the `GET /accounts` route",
-);
+assert.exists(__handler, "`server.js` should have a `GET /accounts` route");
 assert.notMatch(
-  __accountsRouteMatch[0],
+  __handlerCode,
   /try\s*\{/,
   "The `GET /accounts` handler should not use `try/catch` - Express 5 handles async errors automatically",
+);
+assert.isFalse(
+  Boolean(__handler?.params.some((p) => p.name === "next")),
+  "The `GET /accounts` handler should not have a `next` parameter",
 );
 ```
 
@@ -1651,13 +1655,13 @@ The `GET /accounts` route should still call `getAccounts()` and `res.json()`.
 
 ```js
 assert.match(
-  __file,
-  /app\.get\s*\(\s*['"]\/accounts['"][\s\S]*?getAccounts\s*\(\s*\)/,
+  __handlerCode,
+  /getAccounts\s*\(\s*\)/,
   "The `GET /accounts` handler should still call `getAccounts()`",
 );
 assert.match(
-  __file,
-  /app\.get\s*\(\s*['"]\/accounts['"][\s\S]*?res\.json\s*\(/,
+  __handlerCode,
+  /res\.json\s*\(/,
   "The `GET /accounts` handler should still call `res.json(...)`",
 );
 ```
@@ -1666,6 +1670,14 @@ assert.match(
 
 ```js
 const __file = await __helpers.getFile(project.dashedName, "server.js");
+const __i = new __helpers.Inspector(__file);
+const __route = __i
+  .getCalls("app.get")
+  .find((call) => __i.argText(call.arguments?.at(0)) === "/accounts");
+const __handler = __route ? __i.getCallbacks(__route).at(-1) : null;
+const __handlerCode = __handler
+  ? __helpers.generate(__handler, { comments: false }).code
+  : "";
 ```
 
 ## 30
@@ -1750,40 +1762,36 @@ Keep all the `throw err` statements for your validation errors - they still work
 
 ### --tests--
 
-The `POST /transfer` route should no longer have a `try/catch` block.
+The `POST /transfer` route should no longer have a `try/catch` block or a `next` parameter.
 
 ```js
-const __transferIdx =
-  __file.indexOf("'/transfer'") !== -1
-    ? __file.indexOf("'/transfer'")
-    : __file.indexOf('"/transfer"');
-const __transferSnippet = __file.slice(__transferIdx, __transferIdx + 1500);
+assert.exists(__handler, "`server.js` should have a `POST /transfer` route");
 assert.notMatch(
-  __transferSnippet,
+  __handlerCode,
   /try\s*\{/,
   "The `POST /transfer` handler should not use `try/catch` - Express 5 handles async errors automatically",
 );
+assert.isFalse(
+  Boolean(__handler?.params.some((p) => p.name === "next")),
+  "The `POST /transfer` handler should not have a `next` parameter",
+);
 ```
 
-The `POST /transfer` route should not call `next(err)` in a `catch` block.
+The `POST /transfer` route should not call `next(err)`.
 
 ```js
+assert.exists(__handler, "`server.js` should have a `POST /transfer` route");
 assert.notMatch(
-  __file,
-  /\/transfer[\s\S]*?catch\s*\([\s\S]*?\)\s*\{[\s\S]*?next\s*\(/,
-  "The `POST /transfer` handler should not have a `catch` block - use `throw err` directly throughout",
+  __handlerCode,
+  /next\s*\(/,
+  "The `POST /transfer` handler should not call `next(err)` - use `throw err` directly throughout",
 );
 ```
 
 The `POST /transfer` route should still use `throw err` for all validation errors.
 
 ```js
-const __transferIdx2 =
-  __file.indexOf("'/transfer'") !== -1
-    ? __file.indexOf("'/transfer'")
-    : __file.indexOf('"/transfer"');
-const __transferBody = __file.slice(__transferIdx2, __transferIdx2 + 1500);
-const __throwCount = (__transferBody.match(/throw\s+err/g) || []).length;
+const __throwCount = (__handlerCode.match(/throw\s+err/g) || []).length;
 assert.isAtLeast(
   __throwCount,
   4,
@@ -1795,6 +1803,14 @@ assert.isAtLeast(
 
 ```js
 const __file = await __helpers.getFile(project.dashedName, "server.js");
+const __i = new __helpers.Inspector(__file);
+const __route = __i
+  .getCalls("app.post")
+  .find((call) => __i.argText(call.arguments?.at(0)) === "/transfer");
+const __handler = __route ? __i.getCallbacks(__route).at(-1) : null;
+const __handlerCode = __handler
+  ? __helpers.generate(__handler, { comments: false }).code
+  : "";
 ```
 
 ## 32
